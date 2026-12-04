@@ -26,7 +26,7 @@ struct SettingsView: View {
                 AppBackground()
                 ScrollView {
                     VStack(spacing: 16) {
-                        ScreenHeader(title: "الإعدادات", subtitle: "Huawei HG8120C", icon: "gearshape.fill")
+                        ScreenHeader(title: "الإعدادات", subtitle: settings.deviceName, icon: "gearshape.fill")
 
                         SectionTitle(text: "الراوتر", icon: "server.rack")
                         VStack(spacing: 2) {
@@ -76,6 +76,23 @@ struct SettingsView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+        }
+        .task(id: "\(settings.ip)|\(settings.user)|\(settings.password)") {
+            await refreshName()
+        }
+    }
+
+    @MainActor
+    func refreshName() async {
+        guard !settings.ip.isEmpty, !settings.user.isEmpty, !settings.password.isEmpty else {
+            settings.deviceName = ""
+            return
+        }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        if Task.isCancelled { return }
+        let c = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
+        if let name = try? await c.fetchDeviceName(), !name.isEmpty {
+            settings.deviceName = name
         }
     }
 }

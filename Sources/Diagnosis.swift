@@ -86,6 +86,7 @@ struct ReportView: View {
     let up: Double?
     let latency: Double?
     let date: Date
+    let deviceName: String
 
     func rows() -> [(String, String)] {
         var r: [(String, String)] = []
@@ -111,7 +112,9 @@ struct ReportView: View {
             Text("تقرير فحص خط الفايبر").font(.system(size: 26, weight: .bold))
             Text(date.formatted(date: .abbreviated, time: .shortened))
                 .font(.system(size: 13)).foregroundColor(.gray)
-            Text("الراوتر: Huawei HG8120C").font(.system(size: 13)).foregroundColor(.gray)
+            if !deviceName.isEmpty {
+                Text("الراوتر: \(deviceName)").font(.system(size: 13)).foregroundColor(.gray)
+            }
             Divider()
             Text(diag.title).font(.system(size: 20, weight: .semibold))
             Text(diag.detail).font(.system(size: 14))
@@ -134,8 +137,8 @@ struct ReportView: View {
 }
 
 @MainActor
-func makeReportPDF(info: OpticInfo, diag: Diagnosis, down: Double?, up: Double?, latency: Double?) -> URL? {
-    let view = ReportView(info: info, diag: diag, down: down, up: up, latency: latency, date: Date())
+func makeReportPDF(info: OpticInfo, diag: Diagnosis, down: Double?, up: Double?, latency: Double?, deviceName: String) -> URL? {
+    let view = ReportView(info: info, diag: diag, down: down, up: up, latency: latency, date: Date(), deviceName: deviceName)
     let renderer = ImageRenderer(content: view)
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("LineScope-Report.pdf")
     var ok = false

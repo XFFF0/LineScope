@@ -26,10 +26,12 @@ final class Settings: ObservableObject {
     @Published var ip: String { didSet { UserDefaults.standard.set(ip, forKey: "ip") } }
     @Published var user: String { didSet { UserDefaults.standard.set(user, forKey: "user") } }
     @Published var password: String { didSet { Keychain.set(password, for: "routerPassword") } }
+    @Published var deviceName: String { didSet { UserDefaults.standard.set(deviceName, forKey: "deviceName") } }
 
     init() {
         ip = UserDefaults.standard.string(forKey: "ip") ?? "192.168.100.1"
         user = UserDefaults.standard.string(forKey: "user") ?? ""
         password = Keychain.get("routerPassword") ?? ""
+        deviceName = UserDefaults.standard.string(forKey: "deviceName") ?? ""
     }
 }

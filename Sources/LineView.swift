@@ -214,7 +214,7 @@ struct LineView: View {
             info = result
             history.add(rx: result.rx, tx: result.tx)
             let d = Diagnosis.make(result, down: tester.down, latency: tester.latency)
-            reportURL = makeReportPDF(info: result, diag: d, down: tester.down, up: tester.up, latency: tester.latency)
+            reportURL = makeReportPDF(info: result, diag: d, down: tester.down, up: tester.up, latency: tester.latency, deviceName: settings.deviceName)
         } catch {
             errorText = "ما كدرت أقرأ الراوتر: \(error.localizedDescription)\nتأكد إنك متصل بواي فاي الراوتر."
         }
@@ -225,6 +225,7 @@ struct LineView: View {
         let rx = i.rx.map { String(format: "%.2f dBm", $0) } ?? "-"
         let tx = i.tx.map { String(format: "%.2f dBm", $0) } ?? "-"
         let d = Diagnosis.make(i, down: tester.down, latency: tester.latency)
-        return "تقرير خط الفايبر\nالتشخيص: \(d.title)\nإشارة الاستلام (Rx): \(rx)\nإشارة الارسال (Tx): \(tx)\nLOS: \(i.los ? "نعم" : "لا")\nالراوتر: Huawei HG8120C"
+        let dev = settings.deviceName.isEmpty ? "" : "\nالراوتر: \(settings.deviceName)"
+        return "تقرير خط الفايبر\nالتشخيص: \(d.title)\nإشارة الاستلام (Rx): \(rx)\nإشارة الارسال (Tx): \(tx)\nLOS: \(i.los ? "نعم" : "لا")\(dev)"
     }
 }

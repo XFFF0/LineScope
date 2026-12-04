@@ -82,7 +82,9 @@ struct ScreenHeader: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 32, weight: .bold, design: .rounded))
-                Text(subtitle).font(.subheadline).foregroundColor(.secondary)
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(.subheadline).foregroundColor(.secondary)
+                }
             }
             Spacer()
             Image(systemName: icon)

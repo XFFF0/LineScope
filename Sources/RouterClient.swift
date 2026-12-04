@@ -359,3 +359,26 @@ extension RouterClient {
         return out
     }
 }
+
+
+extension RouterClient {
+    /// Reads the router model automatically (device info page, then login page as a fallback).
+    func fetchDeviceName() async throws -> String? {
+        try await ensureLogin()
+        for p in ["/html/ssmp/deviceinfo/deviceinfo.asp", "/index.asp"] {
+            guard let res = try? await request(p) else { continue }
+            let html = res.0
+            let objs = Self.parseObjects(html)
+            for name in objs.keys.sorted() {
+                guard let first = objs[name]?.first else { continue }
+                for k in ["modelname", "productclass", "devicetype", "description"] {
+                    if let v = first[k], !v.isEmpty, v != "--", v.count <= 40 { return v }
+                }
+            }
+            if let m = Self.capture(#"\b((?:HG|EG|HN|HS)\d{3,5}[A-Za-z0-9]*)\b"#, in: html) {
+                return "Huawei \(m)"
+            }
+        }
+        return nil
+    }
+}
