@@ -4,10 +4,24 @@ final class ByteMeter: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var _bytes: Int64 = 0
     private var _active = 0
+    private var _failures = 0
+    private var _lastStatus = 0
 
+    var failures: Int { lock.lock(); defer { lock.unlock() }; return _failures }
+    var lastStatus: Int { lock.lock(); defer { lock.unlock() }; return _lastStatus }
     var bytes: Int64 { lock.lock(); defer { lock.unlock() }; return _bytes }
     var active: Int { lock.lock(); defer { lock.unlock() }; return _active }
     func started() { lock.lock(); _active += 1; lock.unlock() }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        if let h = response as? HTTPURLResponse, !(200..<300).contains(h.statusCode) {
+            lock.lock(); _failures += 1; _lastStatus = h.statusCode; lock.unlock()
+            completionHandler(.cancel)
+        } else {
+            completionHandler(.allow)
+        }
+    }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         lock.lock(); _bytes += Int64(data.count); lock.unlock()
@@ -61,7 +75,7 @@ enum SpeedEngine {
         var warmT = start
         var warmB: Int64 = 0
         var warmed = false
-        while Date().timeIntervalSince(start) < duration {
+        while Date().timeIntervalSince(start) < duration && meter.failures < 3 {
             topUp()
             try? await Task.sleep(nanoseconds: 250_000_000)
             let now = Date()
@@ -77,6 +91,7 @@ enum SpeedEngine {
             }
         }
         session.invalidateAndCancel()
+        if meter.failures >= 3 { return 0 }
         let secs = lastT.timeIntervalSince(warmT)
         guard warmed, secs > 0.5 else {
             return Double(lastB) * 8 / max(lastT.timeIntervalSince(start), 0.1) / 1_000_000
@@ -85,9 +100,21 @@ enum SpeedEngine {
     }
 
     static func download(live: (Double) -> Void) async -> Double {
+        let urls = [
+            "https://speed.cloudflare.com/__down?bytes=100000000",
+            "https://proof.ovh.net/files/1Gb.dat"
+        ]
+        for u in urls {
+            guard let url = URL(string: u) else { continue }
+            let v = await downloadOnce(url, live: live)
+            if v > 0.05 { return v }
+        }
+        return 0
+    }
+
+    private static func downloadOnce(_ url: URL, live: (Double) -> Void) async -> Double {
         let meter = ByteMeter()
         let session = makeSession(meter)
-        let url = URL(string: "https://speed.cloudflare.com/__down?bytes=250000000")!
         func launch() {
             meter.started()
             session.dataTask(with: url).resume()
@@ -139,14 +166,14 @@ final class SpeedTester: ObservableObject {
             let d = await SpeedEngine.download { [weak self] v in
                 Task { @MainActor in self?.live = v }
             }
-            if d <= 0.01 { throw URLError(.notConnectedToInternet) }
-            down = d
+            if d > 0.05 { down = d } else { errorText = "تعذر قياس التحميل (السيرفر ما رد). جرّب مرة ثانية." }
 
             phase = "الرفع"
             live = 0
-            up = await SpeedEngine.upload { [weak self] v in
+            let u = await SpeedEngine.upload { [weak self] v in
                 Task { @MainActor in self?.live = v }
             }
+            if u > 0.05 { up = u } else if errorText == nil { errorText = "تعذر قياس الرفع (السيرفر ما رد)." }
         } catch {
             errorText = "تعذر إجراء الفحص: \(error.localizedDescription)"
         }
