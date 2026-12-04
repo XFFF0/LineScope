@@ -8,6 +8,7 @@ struct LineScopeApp: App {
             RootView()
                 .environmentObject(settings)
                 .environment(\.layoutDirection, .rightToLeft)
+                .preferredColorScheme(.dark)
         }
     }
 }
@@ -19,5 +20,6 @@ struct RootView: View {
             SpeedView().tabItem { Label("السرعة", systemImage: "speedometer") }
             SettingsView().tabItem { Label("الإعدادات", systemImage: "gearshape") }
         }
+        .tint(Theme.accent)
     }
 }

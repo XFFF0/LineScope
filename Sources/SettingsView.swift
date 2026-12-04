@@ -1,28 +1,81 @@
 import SwiftUI
 
+struct GlassField<Content: View>: View {
+    let icon: String
+    let title: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption).foregroundColor(.secondary)
+                content
+            }
+        }
+        .padding(.vertical, 6)
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var settings: Settings
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("الراوتر (Huawei HG8120C)") {
-                    TextField("IP", text: $settings.ip)
-                        .keyboardType(.numbersAndPunctuation)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("اسم المستخدم", text: $settings.user)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    SecureField("كلمة السر", text: $settings.password)
-                }
-                Section {
-                    NavigationLink("صفحة التشخيص") { DebugView() }
-                } footer: {
-                    Text("البيانات تبقى بالجهاز فقط. التطبيق يقرأ من الراوتر ولا يغيّر أي اعداد.")
+            ZStack {
+                AppBackground()
+                ScrollView {
+                    VStack(spacing: 16) {
+                        ScreenHeader(title: "الإعدادات", subtitle: "Huawei HG8120C", icon: "gearshape.fill")
+
+                        SectionTitle(text: "الراوتر", icon: "server.rack")
+                        VStack(spacing: 2) {
+                            GlassField(icon: "network", title: "عنوان الراوتر IP") {
+                                TextField("192.168.100.1", text: $settings.ip)
+                                    .keyboardType(.numbersAndPunctuation)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            }
+                            Divider().opacity(0.3)
+                            GlassField(icon: "person.fill", title: "اسم المستخدم") {
+                                TextField("username", text: $settings.user)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            }
+                            Divider().opacity(0.3)
+                            GlassField(icon: "lock.fill", title: "كلمة السر") {
+                                SecureField("password", text: $settings.password)
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .glassCard(cornerRadius: 24)
+
+                        SectionTitle(text: "أدوات", icon: "wrench.and.screwdriver")
+                        NavigationLink {
+                            DebugView()
+                        } label: {
+                            HStack {
+                                Image(systemName: "ladybug.fill").foregroundStyle(Theme.accent)
+                                Text("صفحة التشخيص").foregroundColor(.white)
+                                Spacer()
+                                Image(systemName: "chevron.left").foregroundColor(.secondary)
+                            }
+                            .padding(18)
+                            .glassCard(cornerRadius: 24)
+                        }
+
+                        Text("البيانات تبقى بالجهاز فقط. التطبيق يقرأ من الراوتر ولا يغيّر أي اعداد.")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
                 }
             }
-            .navigationTitle("الإعدادات")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }
@@ -34,34 +87,40 @@ struct DebugView: View {
     @State private var loading = false
 
     var body: some View {
-        VStack(spacing: 12) {
-            TextField("المسار", text: $path)
-                .textFieldStyle(.roundedBorder)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button(loading ? "..." : "جيب الصفحة") {
-                Task {
-                    loading = true
-                    do {
-                        let c = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
-                        output = try await c.fetchRaw(path)
-                    } catch {
-                        output = "خطأ: \(error.localizedDescription)"
+        ZStack {
+            AppBackground()
+            VStack(spacing: 12) {
+                TextField("المسار", text: $path)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(14)
+                    .glassCard(cornerRadius: 18)
+                Button(loading ? "..." : "جيب الصفحة") {
+                    Task {
+                        loading = true
+                        do {
+                            let c = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
+                            output = try await c.fetchRaw(path)
+                        } catch {
+                            output = "خطأ: \(error.localizedDescription)"
+                        }
+                        loading = false
                     }
-                    loading = false
                 }
+                .buttonStyle(GlowButtonStyle())
+                .disabled(loading)
+                ScrollView {
+                    Text(output)
+                        .font(.system(size: 11, design: .monospaced))
+                        .textSelection(.enabled)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                }
+                .glassCard(cornerRadius: 18)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(loading)
-            ScrollView {
-                Text(output)
-                    .font(.system(size: 11, design: .monospaced))
-                    .textSelection(.enabled)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            .padding(16)
         }
-        .padding()
         .navigationTitle("تشخيص")
     }
 }

@@ -47,6 +47,11 @@ struct OpticInfo {
     var tx: Double?
     var fields: [(String, String)]
 
+    func value(_ keys: [String]) -> String? {
+        for (n, v) in fields where keys.contains(n.lowercased()) { return v }
+        return nil
+    }
+
     var health: Health {
         guard let rx = rx else { return .unknown }
         if rx > -8 { return .strong }

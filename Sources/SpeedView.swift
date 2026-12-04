@@ -84,57 +84,78 @@ struct SpeedView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    HStack(spacing: 12) {
-                        tile("تحميل", tester.down, "Mbps")
-                        tile("رفع", tester.up, "Mbps")
-                        tile("تأخير", tester.latency, "ms")
-                    }
-                    if tester.running {
-                        HStack { ProgressView(); Text("جاري فحص \(tester.phase)...") }
-                    }
-                    if let e = tester.errorText {
-                        Text(e).foregroundColor(.red)
-                    }
-                    Button {
-                        Task { await tester.run() }
-                    } label: {
-                        Text("ابدأ الفحص").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(tester.running)
+            ZStack {
+                AppBackground()
+                ScrollView {
+                    VStack(spacing: 16) {
+                        ScreenHeader(title: "السرعة", subtitle: "فحص سرعة الانترنت", icon: "speedometer")
 
-                    if let d = tester.down, let l = tester.latency {
-                        VStack(alignment: .leading, spacing: 8) {
-                            suit("ألعاب", ok: l < 60 && d >= 10)
-                            suit("فيديو 4K", ok: d >= 25)
-                            suit("مكالمات", ok: l < 120 && d >= 3)
+                        VStack(spacing: 6) {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.title).foregroundStyle(Theme.accent)
+                            Text(tester.down.map { String(format: "%.1f", $0) } ?? "-")
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
+                            Text("Mbps تحميل").foregroundColor(.secondary)
+                            if tester.running {
+                                HStack { ProgressView(); Text("جاري فحص \(tester.phase)...") }
+                                    .font(.footnote).padding(.top, 6)
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                        .padding(24)
+                        .glassCard(cornerRadius: 32, tint: Theme.accent)
+
+                        HStack(spacing: 12) {
+                            MetricTile(icon: "arrow.up.circle.fill", title: "رفع",
+                                       value: tester.up.map { String(format: "%.1f", $0) } ?? "-", unit: "Mbps")
+                            MetricTile(icon: "timer", title: "تأخير",
+                                       value: tester.latency.map { String(format: "%.0f", $0) } ?? "-", unit: "ms",
+                                       color: .orange)
+                        }
+
+                        if let d = tester.down, let l = tester.latency {
+                            SectionTitle(text: "مناسب لـ", icon: "checkmark.seal")
+                            VStack(spacing: 2) {
+                                suit("ألعاب", "gamecontroller.fill", ok: l < 60 && d >= 10)
+                                Divider().opacity(0.3)
+                                suit("فيديو 4K", "play.rectangle.fill", ok: d >= 25)
+                                Divider().opacity(0.3)
+                                suit("مكالمات", "phone.fill", ok: l < 120 && d >= 3)
+                            }
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .glassCard(cornerRadius: 24)
+                        }
+
+                        if let e = tester.errorText {
+                            Text(e).foregroundColor(.red).multilineTextAlignment(.center)
+                        }
+
+                        Button {
+                            Task { await tester.run() }
+                        } label: {
+                            Text(tester.running ? "جاري الفحص..." : "ابدأ الفحص")
+                        }
+                        .buttonStyle(GlowButtonStyle())
+                        .disabled(tester.running)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
                 }
-                .padding()
             }
-            .navigationTitle("فحص السرعة")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
-    func tile(_ title: String, _ v: Double?, _ unit: String) -> some View {
-        VStack {
-            Text(title).font(.caption).foregroundColor(.secondary)
-            Text(v.map { String(format: "%.1f", $0) } ?? "-").font(.title2.bold())
-            Text(unit).font(.caption2).foregroundColor(.secondary)
+    func suit(_ name: String, _ icon: String, ok: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 24)
+            Text(name)
+            Spacer()
+            Label(ok ? "مناسب" : "ضعيف", systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(ok ? .green : .red)
         }
-        .frame(maxWidth: .infinity)
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    func suit(_ name: String, ok: Bool) -> some View {
-        Label("\(name): \(ok ? "مناسب" : "ضعيف")",
-              systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
-            .foregroundColor(ok ? .green : .red)
+        .padding(.vertical, 6)
     }
 }
