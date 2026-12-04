@@ -80,7 +80,7 @@ final class SpeedTester: ObservableObject {
 }
 
 struct SpeedView: View {
-    @StateObject private var tester = SpeedTester()
+    @EnvironmentObject var tester: SpeedTester
 
     var body: some View {
         NavigationStack {

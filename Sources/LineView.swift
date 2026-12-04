@@ -11,9 +11,12 @@ extension OpticInfo {
 
 struct LineView: View {
     @EnvironmentObject var settings: Settings
+    @EnvironmentObject var history: HistoryStore
+    @EnvironmentObject var tester: SpeedTester
     @State private var info: OpticInfo?
     @State private var loading = false
     @State private var errorText: String?
+    @State private var reportURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -23,25 +26,8 @@ struct LineView: View {
                     VStack(spacing: 16) {
                         ScreenHeader(title: "LineScope", subtitle: "فحص خط الفايبر", icon: "antenna.radiowaves.left.and.right")
                         hero
-                        if let info = info {
-                            SectionTitle(text: "قراءة الإشارة", icon: "waveform.path.ecg")
-                            HStack(spacing: 12) {
-                                MetricTile(icon: "arrow.down.circle.fill", title: "استلام Rx",
-                                           value: fmt(info.rx), unit: "dBm", color: info.health.color)
-                                MetricTile(icon: "arrow.up.circle.fill", title: "ارسال Tx",
-                                           value: fmt(info.tx), unit: "dBm")
-                            }
-                            SectionTitle(text: "معلومات المودم", icon: "cpu")
-                            modemCard(info)
-                        }
-                        if let e = errorText {
-                            Text(e)
-                                .foregroundColor(.red)
-                                .multilineTextAlignment(.center)
-                                .frame(maxWidth: .infinity)
-                                .padding(16)
-                                .glassCard(cornerRadius: 20, tint: .red)
-                        }
+                        if let info = info { details(info) }
+                        errorCard
                         actions
                     }
                     .padding(.horizontal, 16)
@@ -56,6 +42,8 @@ struct LineView: View {
             }
         }
     }
+
+    // MARK: sections
 
     @ViewBuilder var hero: some View {
         VStack(spacing: 14) {
@@ -84,21 +72,82 @@ struct LineView: View {
         .glassCard(cornerRadius: 32, tint: info?.health.color)
     }
 
-    func modemCard(_ i: OpticInfo) -> some View {
+    @ViewBuilder func details(_ i: OpticInfo) -> some View {
+        SectionTitle(text: "شنو المشكلة؟", icon: "stethoscope")
+        diagCard(i)
+        SectionTitle(text: "قراءة الإشارة", icon: "waveform.path.ecg")
+        HStack(spacing: 12) {
+            MetricTile(icon: "arrow.down.circle.fill", title: "استلام Rx",
+                       value: fmt(i.rx), unit: "dBm", color: i.health.color)
+            MetricTile(icon: "arrow.up.circle.fill", title: "ارسال Tx",
+                       value: fmt(i.tx), unit: "dBm")
+        }
+        SectionTitle(text: "حالة الخط", icon: "point.3.connected.trianglepath.dotted")
+        rowsCard(lineRows(i))
+        SectionTitle(text: "معلومات المودم", icon: "cpu")
+        rowsCard(modemRows(i))
+    }
+
+    func diagCard(_ i: OpticInfo) -> some View {
+        let d = Diagnosis.make(i, down: tester.down, latency: tester.latency)
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: d.icon).font(.title2).foregroundStyle(d.color)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(d.title).font(.headline)
+                Text(d.detail).font(.subheadline).foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .glassCard(cornerRadius: 24, tint: d.color)
+    }
+
+    func rowsCard(_ rows: [(String, String, String)]) -> some View {
         VStack(spacing: 2) {
-            InfoRow(icon: "thermometer.medium", title: "الحرارة", value: temp(i.value(["temperature"])))
-            Divider().opacity(0.3)
-            InfoRow(icon: "bolt.fill", title: "الفولتية", value: volt(i.value(["voltage"])))
-            Divider().opacity(0.3)
-            InfoRow(icon: "gauge.with.needle", title: "تيار الليزر (Bias)", value: withUnit(i.value(["bias"]), "mA"))
-            Divider().opacity(0.3)
-            InfoRow(icon: "building.2", title: "الشركة", value: i.value(["vendorname"]) ?? "-")
-            Divider().opacity(0.3)
-            InfoRow(icon: "number", title: "السيريال", value: i.value(["vendorsn"]) ?? "-")
+            ForEach(Array(rows.enumerated()), id: \.offset) { item in
+                VStack(spacing: 0) {
+                    if item.offset > 0 { Divider().opacity(0.3) }
+                    InfoRow(icon: item.element.0, title: item.element.1, value: item.element.2)
+                }
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
         .glassCard(cornerRadius: 24)
+    }
+
+    func lineRows(_ i: OpticInfo) -> [(String, String, String)] {
+        var r: [(String, String, String)] = []
+        r.append(("dot.radiowaves.left.and.right", "فقدان الإشارة LOS", i.los ? "نعم" : "طبيعي"))
+        if let t = i.linkDuration { r.append(("clock", "مدة اتصال الخط", t)) }
+        if let n = i.txPackets { r.append(("arrow.up.right", "حزم PON المرسلة", n.formatted())) }
+        if let n = i.rxPackets { r.append(("arrow.down.left", "حزم PON المستلمة", n.formatted())) }
+        if let w = i.wavelengthText { r.append(("rays", "الطول الموجي", w)) }
+        if let m = i.value(["maxtxdistance"]) { r.append(("ruler", "أقصى مسافة", "\(m) km")) }
+        return r
+    }
+
+    func modemRows(_ i: OpticInfo) -> [(String, String, String)] {
+        var r: [(String, String, String)] = []
+        r.append(("thermometer.medium", "الحرارة", withUnit(i.value(["temperature"]), "°C")))
+        r.append(("bolt.fill", "الفولتية", volt(i.value(["voltage"]))))
+        r.append(("gauge.with.needle", "تيار الليزر (Bias)", withUnit(i.value(["bias"]), "mA")))
+        r.append(("building.2", "الشركة", i.value(["vendorname"]) ?? "-"))
+        r.append(("number", "السيريال", i.value(["vendorsn"]) ?? "-"))
+        if let d = i.dateCodeText { r.append(("calendar", "تاريخ التصنيع", d)) }
+        return r
+    }
+
+    @ViewBuilder var errorCard: some View {
+        if let e = errorText {
+            Text(e)
+                .foregroundColor(.red)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(16)
+                .glassCard(cornerRadius: 20, tint: .red)
+        }
     }
 
     @ViewBuilder var actions: some View {
@@ -114,16 +163,30 @@ struct LineView: View {
         .disabled(loading)
 
         if let info = info {
+            if let url = reportURL {
+                ShareLink(item: url) {
+                    Label("ارسال تقرير PDF", systemImage: "doc.richtext")
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .glassCard(cornerRadius: 28)
+            }
             ShareLink(item: report(info)) {
-                Label("ارسال تقرير صيانة", systemImage: "square.and.arrow.up")
+                Label("ارسال تقرير نصي", systemImage: "text.bubble")
                     .font(.headline)
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
             }
             .glassCard(cornerRadius: 28)
+            Text("للتقرير الأكمل سوّي فحص السرعة أولاً ثم افحص الخط.")
+                .font(.footnote).foregroundColor(.secondary)
         }
     }
+
+    // MARK: helpers
 
     func fmt(_ v: Double?) -> String { v.map { String(format: "%.2f", $0) } ?? "-" }
 
@@ -132,13 +195,12 @@ struct LineView: View {
         return "\(v) \(unit)"
     }
 
-    func temp(_ v: String?) -> String { withUnit(v, "°C") }
-
     func volt(_ v: String?) -> String {
         guard let v = v, let n = Double(v) else { return "-" }
-        return n > 100 ? String(format: "%.2f V", n / 1000) : String(format: "%.2f V", n)
+        return String(format: "%.2f V", n > 100 ? n / 1000 : n)
     }
 
+    @MainActor
     func check() async {
         guard !settings.user.isEmpty, !settings.password.isEmpty else {
             errorText = "ادخل اسم المستخدم وكلمة السر من الإعدادات"
@@ -148,7 +210,11 @@ struct LineView: View {
         errorText = nil
         do {
             let client = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
-            info = try await client.fetchOptic()
+            let result = try await client.fetchOptic()
+            info = result
+            history.add(rx: result.rx, tx: result.tx)
+            let d = Diagnosis.make(result, down: tester.down, latency: tester.latency)
+            reportURL = makeReportPDF(info: result, diag: d, down: tester.down, up: tester.up, latency: tester.latency)
         } catch {
             errorText = "ما كدرت أقرأ الراوتر: \(error.localizedDescription)\nتأكد إنك متصل بواي فاي الراوتر."
         }
@@ -158,6 +224,7 @@ struct LineView: View {
     func report(_ i: OpticInfo) -> String {
         let rx = i.rx.map { String(format: "%.2f dBm", $0) } ?? "-"
         let tx = i.tx.map { String(format: "%.2f dBm", $0) } ?? "-"
-        return "تقرير خط الفايبر\nالحالة: \(i.health.title)\nإشارة الاستلام (Rx): \(rx)\nإشارة الارسال (Tx): \(tx)\nالراوتر: Huawei HG8120C"
+        let d = Diagnosis.make(i, down: tester.down, latency: tester.latency)
+        return "تقرير خط الفايبر\nالتشخيص: \(d.title)\nإشارة الاستلام (Rx): \(rx)\nإشارة الارسال (Tx): \(tx)\nLOS: \(i.los ? "نعم" : "لا")\nالراوتر: Huawei HG8120C"
     }
 }

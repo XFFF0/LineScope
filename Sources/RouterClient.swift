@@ -42,10 +42,17 @@ enum Health {
     }
 }
 
+typealias JSObject = [String: String]
+
 struct OpticInfo {
     var rx: Double?
     var tx: Double?
     var fields: [(String, String)]
+    var linkSeconds: Int? = nil
+    var txPackets: Int? = nil
+    var rxPackets: Int? = nil
+
+    var los: Bool { value(["losstatus"]) == "1" }
 
     func value(_ keys: [String]) -> String? {
         for (n, v) in fields where keys.contains(n.lowercased()) { return v }
@@ -204,6 +211,151 @@ final class RouterClient {
         }
         let rx = find(["revoptic", "rxpower", "rxoptic"]).flatMap(firstNumber)
         let tx = find(["transoptic", "txpower", "txoptic"]).flatMap(firstNumber)
-        return OpticInfo(rx: rx, tx: tx, fields: fields)
+        var info = OpticInfo(rx: rx, tx: tx, fields: fields)
+        info.linkSeconds = capture(#"var\s+LinkTime\s*=\s*'(\d+)'"#, in: html).flatMap { Int($0) }
+        info.txPackets = capture(#"GetPONTxPackets\s*\(\)[^}]*?PONTxPackets\s*=\s*'(\d+)'"#, in: html).flatMap { Int($0) }
+        info.rxPackets = capture(#"GetPONRxPackets\s*\(\)[^}]*?PONTxPackets\s*=\s*'(\d+)'"#, in: html).flatMap { Int($0) }
+        return info
+    }
+
+    static func capture(_ pattern: String, in s: String) -> String? {
+        let ns = s as NSString
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)),
+              m.numberOfRanges > 1 else { return nil }
+        return ns.substring(with: m.range(at: 1))
+    }
+}
+
+
+// MARK: - Network (devices / LAN / WiFi)
+
+struct NetworkInfo {
+    var devices: [JSObject] = []
+    var ports: [JSObject] = []
+    var wifi: [JSObject] = []
+    var log: [String] = []
+}
+
+extension RouterClient {
+    static let devicePaths = [
+        "/html/bbsp/userdevinfo/userdevinfo.asp",
+        "/html/bbsp/common/GetLanUserDevInfo.asp",
+        "/html/bbsp/common/GetLanUserInfo.asp"
+    ]
+    static let portPaths = [
+        "/html/amp/ethinfo/ethinfo.asp",
+        "/html/bbsp/lanport/lanport.asp",
+        "/html/amp/lanportinfo/lanportinfo.asp"
+    ]
+    static let wifiPaths = [
+        "/html/amp/wlaninfo/wlaninfo.asp",
+        "/html/amp/wlanbasic/WlanBasic.asp",
+        "/html/amp/wlanbasic/simplewificfg.asp"
+    ]
+    static var knownPaths: [String] {
+        devicePaths + portPaths + wifiPaths + [
+            "/html/amp/opticinfo/opticinfo.asp",
+            "/html/ssmp/deviceinfo/deviceinfo.asp"
+        ]
+    }
+
+    static func splitArgs(_ s: String) -> [String] {
+        var out: [String] = []
+        var cur = ""
+        var quote: Character? = nil
+        for ch in s {
+            if let q = quote {
+                if ch == q { quote = nil } else { cur.append(ch) }
+            } else if ch == "\"" || ch == "'" {
+                quote = ch
+            } else if ch == "," {
+                out.append(unescape(cur).trimmingCharacters(in: .whitespacesAndNewlines))
+                cur = ""
+            } else {
+                cur.append(ch)
+            }
+        }
+        out.append(unescape(cur).trimmingCharacters(in: .whitespacesAndNewlines))
+        return out
+    }
+
+    /// Finds every `function Name(a,b,c){` constructor and the `new Name(...)` calls that use it.
+    static func parseObjects(_ html: String) -> [String: [JSObject]] {
+        var result: [String: [JSObject]] = [:]
+        guard let sigRe = try? NSRegularExpression(pattern: #"function\s+(\w+)\s*\(([^)]*)\)\s*\{"#) else { return result }
+        let ns = html as NSString
+        let full = NSRange(location: 0, length: ns.length)
+        for m in sigRe.matches(in: html, range: full) {
+            let name = ns.substring(with: m.range(at: 1))
+            let params = ns.substring(with: m.range(at: 2))
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+            if params.count < 2 { continue }
+            guard let callRe = try? NSRegularExpression(pattern: "new\\s+" + name + "\\s*\\(([^)]*)\\)") else { continue }
+            var objs: [JSObject] = []
+            for c in callRe.matches(in: html, range: full) {
+                let vals = splitArgs(ns.substring(with: c.range(at: 1)))
+                var o = JSObject()
+                for (i, p) in params.enumerated() where i < vals.count { o[p] = vals[i] }
+                objs.append(o)
+            }
+            if !objs.isEmpty { result[name] = objs }
+        }
+        return result
+    }
+
+    static func pick(_ all: [String: [JSObject]], _ test: (Set<String>) -> Bool) -> [JSObject] {
+        for name in all.keys.sorted() {
+            if let objs = all[name], let first = objs.first, test(Set(first.keys)) { return objs }
+        }
+        return []
+    }
+
+    private func scan(_ paths: [String], _ test: (Set<String>) -> Bool, log: inout [String]) async -> [JSObject] {
+        for p in paths {
+            guard let res = try? await request(p) else {
+                log.append("\(p): فشل الاتصال")
+                continue
+            }
+            let found = Self.pick(Self.parseObjects(res.0), test)
+            log.append("\(p): \(res.0.count) حرف، \(found.count) عنصر")
+            if !found.isEmpty { return found }
+        }
+        return []
+    }
+
+    func fetchNetwork() async throws -> NetworkInfo {
+        try await ensureLogin()
+        var info = NetworkInfo()
+        let devs = await scan(Self.devicePaths, { $0.contains("macaddr") || $0.contains("mac") }, log: &info.log)
+        info.devices = devs.filter { !(($0["macaddr"] ?? $0["mac"] ?? "").isEmpty) }
+        info.ports = await scan(Self.portPaths, { k in
+            !k.contains("macaddr") && k.contains(where: { $0.contains("speed") || $0.contains("bitrate") || $0.contains("duplex") })
+        }, log: &info.log)
+        info.wifi = await scan(Self.wifiPaths, { k in
+            k.contains(where: { $0.contains("ssid") || $0.contains("channel") })
+        }, log: &info.log)
+        return info
+    }
+
+    func probe(_ paths: [String]) async throws -> String {
+        try await ensureLogin()
+        var out = ""
+        for p in paths {
+            do {
+                let (html, http) = try await request(p)
+                let objs = Self.parseObjects(html)
+                let summary = objs.map { item -> String in
+                    let keys = item.value.first?.keys.sorted().joined(separator: ",") ?? ""
+                    return "\(item.key)[\(item.value.count)]: \(keys)"
+                }.sorted().joined(separator: "\n   ")
+                out += "\(p)\n  HTTP \(http.statusCode), \(html.count) chars\n   \(summary)\n\n"
+            } catch {
+                out += "\(p)\n  خطأ: \(error.localizedDescription)\n\n"
+            }
+        }
+        return out
     }
 }
