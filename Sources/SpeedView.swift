@@ -6,8 +6,10 @@ final class ByteMeter: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var _active = 0
     private var _failures = 0
     private var _lastStatus = 0
+    private var _lastError = ""
 
     var failures: Int { lock.lock(); defer { lock.unlock() }; return _failures }
+    var lastError: String { lock.lock(); defer { lock.unlock() }; return _lastError }
     var lastStatus: Int { lock.lock(); defer { lock.unlock() }; return _lastStatus }
     var bytes: Int64 { lock.lock(); defer { lock.unlock() }; return _bytes }
     var active: Int { lock.lock(); defer { lock.unlock() }; return _active }
@@ -33,7 +35,10 @@ final class ByteMeter: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        lock.lock(); _active = max(0, _active - 1); lock.unlock()
+        lock.lock()
+        _active = max(0, _active - 1)
+        if let e = error as NSError?, e.code != NSURLErrorCancelled { _lastError = "خطأ \(e.code)" }
+        lock.unlock()
     }
 }
 
@@ -48,15 +53,29 @@ enum SpeedEngine {
         return URLSession(configuration: cfg)
     }
 
+    static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
+    static func request(_ url: URL, method: String = "GET") -> URLRequest {
+        var r = URLRequest(url: url)
+        r.httpMethod = method
+        r.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        if url.host?.contains("cloudflare") == true {
+            r.setValue("https://speed.cloudflare.com/", forHTTPHeaderField: "Referer")
+            r.setValue("https://speed.cloudflare.com", forHTTPHeaderField: "Origin")
+        }
+        return r
+    }
+
     /// Median round-trip on a kept-alive connection (TLS handshake excluded) + jitter.
     static func latency() async throws -> (ms: Double, jitter: Double) {
         let session = makeSession(nil)
         defer { session.finishTasksAndInvalidate() }
-        let url = URL(string: "https://speed.cloudflare.com/__down?bytes=0")!
+        let url = URL(string: "https://www.cloudflare.com/cdn-cgi/trace")!
         var samples: [Double] = []
         for i in 0..<12 {
             let t = Date()
-            _ = try await session.data(from: url)
+            let (_, resp) = try await session.data(for: request(url))
+            if let h = resp as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
             if i >= 2 { samples.append(Date().timeIntervalSince(t) * 1000) }
         }
         let sorted = samples.sorted()
@@ -84,6 +103,7 @@ enum SpeedEngine {
             if dt > 0 { live(Double(b - lastB) * 8 / dt / 1_000_000) }
             lastT = now
             lastB = b
+            if now.timeIntervalSince(start) > 3 && b == 0 { break }
             if !warmed && now.timeIntervalSince(start) >= warmup {
                 warmed = true
                 warmT = now
@@ -91,7 +111,7 @@ enum SpeedEngine {
             }
         }
         session.invalidateAndCancel()
-        if meter.failures >= 3 { return 0 }
+        if meter.failures >= 3 || meter.bytes == 0 { return 0 }
         let secs = lastT.timeIntervalSince(warmT)
         guard warmed, secs > 0.5 else {
             return Double(lastB) * 8 / max(lastT.timeIntervalSince(start), 0.1) / 1_000_000
@@ -99,28 +119,38 @@ enum SpeedEngine {
         return Double(lastB - warmB) * 8 / secs / 1_000_000
     }
 
-    static func download(live: (Double) -> Void) async -> Double {
-        let urls = [
-            "https://speed.cloudflare.com/__down?bytes=100000000",
-            "https://proof.ovh.net/files/1Gb.dat"
-        ]
-        for u in urls {
+    static let servers: [(String, String)] = [
+        ("Cloudflare", "https://speed.cloudflare.com/__down?bytes=25000000"),
+        ("CacheFly", "https://cachefly.cachefly.net/100mb.test"),
+        ("Tele2", "https://speedtest.tele2.net/100MB.zip"),
+        ("OVH", "https://proof.ovh.net/files/100Mb.dat"),
+        ("Hetzner", "https://speed.hetzner.de/100MB.bin")
+    ]
+
+    static func download(live: (Double) -> Void) async -> (mbps: Double, server: String, notes: [String]) {
+        var notes: [String] = []
+        for (name, u) in servers {
             guard let url = URL(string: u) else { continue }
-            let v = await downloadOnce(url, live: live)
-            if v > 0.05 { return v }
+            let r = await downloadOnce(url, live: live)
+            if r.mbps > 0.05 { return (r.mbps, name, notes) }
+            notes.append("\(name): \(r.note)")
         }
-        return 0
+        return (0, "", notes)
     }
 
-    private static func downloadOnce(_ url: URL, live: (Double) -> Void) async -> Double {
+    private static func downloadOnce(_ url: URL, live: (Double) -> Void) async -> (mbps: Double, note: String) {
         let meter = ByteMeter()
         let session = makeSession(meter)
         func launch() {
             meter.started()
-            session.dataTask(with: url).resume()
+            session.dataTask(with: request(url)).resume()
         }
-        return await measure(meter: meter, session: session, duration: 9, warmup: 2,
-                             topUp: { while meter.active < 6 { launch() } }, live: live)
+        let v = await measure(meter: meter, session: session, duration: 9, warmup: 2,
+                              topUp: { while meter.active < 6 { launch() } }, live: live)
+        var note = "ما وصلت بيانات"
+        if meter.failures > 0 { note = "HTTP \(meter.lastStatus)" }
+        else if !meter.lastError.isEmpty { note = meter.lastError }
+        return (v, note)
     }
 
     static func upload(live: (Double) -> Void) async -> Double {
@@ -129,8 +159,7 @@ enum SpeedEngine {
         let payload = Data(count: 40_000_000)
         let url = URL(string: "https://speed.cloudflare.com/__up")!
         func launch() {
-            var req = URLRequest(url: url)
-            req.httpMethod = "POST"
+            let req = request(url, method: "POST")
             meter.started()
             session.uploadTask(with: req, from: payload).resume()
         }
@@ -146,6 +175,7 @@ final class SpeedTester: ObservableObject {
     @Published var live: Double = 0
     @Published var latency: Double?
     @Published var jitter: Double?
+    @Published var server = ""
     @Published var down: Double?
     @Published var up: Double?
     @Published var errorText: String?
@@ -153,7 +183,7 @@ final class SpeedTester: ObservableObject {
     func run() async {
         running = true
         errorText = nil
-        latency = nil; jitter = nil; down = nil; up = nil
+        latency = nil; jitter = nil; down = nil; up = nil; server = ""
         live = 0
         do {
             phase = "التأخير"
@@ -166,7 +196,12 @@ final class SpeedTester: ObservableObject {
             let d = await SpeedEngine.download { [weak self] v in
                 Task { @MainActor in self?.live = v }
             }
-            if d > 0.05 { down = d } else { errorText = "تعذر قياس التحميل (السيرفر ما رد). جرّب مرة ثانية." }
+            if d.mbps > 0.05 {
+                down = d.mbps
+                server = d.server
+            } else {
+                errorText = "تعذر قياس التحميل: " + d.notes.joined(separator: " • ")
+            }
 
             phase = "الرفع"
             live = 0
@@ -204,7 +239,7 @@ struct SpeedView: View {
                             Text(shown)
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
                                 .contentTransition(.numericText())
-                            Text(tester.running ? "Mbps • \(tester.phase)" : "Mbps تحميل")
+                            Text(tester.running ? "Mbps • \(tester.phase)" : (tester.server.isEmpty ? "Mbps تحميل" : "Mbps تحميل • \(tester.server)"))
                                 .foregroundColor(.secondary)
                         }
                         .frame(maxWidth: .infinity)
