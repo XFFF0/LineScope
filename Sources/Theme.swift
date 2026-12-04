@@ -163,7 +163,7 @@ struct RingGauge: View {
                 .rotationEffect(.degrees(-90))
                 .shadow(color: color.opacity(0.6), radius: 10)
             VStack(spacing: 2) {
-                Text(top).font(.system(size: 40, weight: .bold, design: .rounded))
+                Text(top).font(.system(size: 40, weight: .bold, design: .rounded)).foregroundColor(color)
                 Text(bottom).font(.caption).foregroundColor(.secondary)
             }
         }

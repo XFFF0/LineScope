@@ -30,6 +30,13 @@ struct SettingsView: View {
 
                         SectionTitle(text: "الراوتر", icon: "server.rack")
                         VStack(spacing: 2) {
+                            GlassField(icon: "cpu", title: "نوع الجهاز") {
+                                Picker("", selection: $settings.vendor) {
+                                    ForEach(Vendor.allCases) { v in Text(v.title).tag(v) }
+                                }
+                                .pickerStyle(.segmented)
+                            }
+                            Divider().opacity(0.3)
                             GlassField(icon: "network", title: "عنوان الراوتر IP") {
                                 TextField("192.168.100.1", text: $settings.ip)
                                     .keyboardType(.numbersAndPunctuation)
@@ -77,7 +84,7 @@ struct SettingsView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
-        .task(id: "\(settings.ip)|\(settings.user)|\(settings.password)") {
+        .task(id: "\(settings.ip)|\(settings.user)|\(settings.password)|\(settings.vendor.rawValue)") {
             await refreshName()
         }
     }
@@ -90,8 +97,8 @@ struct SettingsView: View {
         }
         try? await Task.sleep(nanoseconds: 1_200_000_000)
         if Task.isCancelled { return }
-        let c = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
-        if let name = try? await c.fetchDeviceName(), !name.isEmpty {
+        let c = ONUReader(ip: settings.ip, user: settings.user, pass: settings.password, vendor: settings.vendor)
+        if let name = try? await c.deviceName(), !name.isEmpty {
             settings.deviceName = name
         }
     }
@@ -116,8 +123,8 @@ struct DebugView: View {
                     Task {
                         loading = true
                         do {
-                            let c = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
-                            output = try await c.fetchRaw(path)
+                            let c = ONUReader(ip: settings.ip, user: settings.user, pass: settings.password, vendor: settings.vendor)
+                            output = try await c.raw(path)
                         } catch {
                             output = "خطأ: \(error.localizedDescription)"
                         }

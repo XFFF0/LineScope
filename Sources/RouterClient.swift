@@ -69,12 +69,13 @@ struct OpticInfo {
 }
 
 enum RouterError: LocalizedError {
-    case badURL, loginFailed, noData
+    case badURL, loginFailed, noData, unsupported
     var errorDescription: String? {
         switch self {
         case .badURL: return "عنوان الراوتر غلط"
         case .loginFailed: return "فشل تسجيل الدخول (تأكد من اليوزر والباسورد)"
         case .noData: return "الراوتر ما رجّع بيانات الإشارة"
+        case .unsupported: return "هذا الموديل غير مدعوم بعد. افتح صفحة التشخيص وارسل لي الناتج."
         }
     }
 }
@@ -151,7 +152,7 @@ final class RouterClient {
         return Self.parseOptic(html)
     }
 
-    private static func firstNumber(_ s: String) -> Double? {
+    static func firstNumber(_ s: String) -> Double? {
         guard let r = s.range(of: #"-?\d+(\.\d+)?"#, options: .regularExpression) else { return nil }
         return Double(s[r])
     }

@@ -99,7 +99,7 @@ struct HistoryView: View {
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(Theme.accent)
                     PointMark(x: .value("الوقت", r.date), y: .value("Rx", r.rx))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(OpticInfo.color(forScore: OpticInfo.score(forRx: r.rx)))
                 }
                 RuleMark(y: .value("حد", -25.0))
                     .foregroundStyle(Color.red.opacity(0.7))

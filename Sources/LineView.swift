@@ -1,12 +1,23 @@
 import SwiftUI
 
 extension OpticInfo {
-    var score: Double {
-        guard let rx = rx else { return 0 }
-        if rx > -8 { return 0.5 }
-        if rx >= -20 { return 1 }
-        return max(0, min(1, (rx + 28) / 8))
+    /// Continuous quality score 0...1 (peak around -14 dBm, drops on both sides).
+    static func score(forRx rx: Double) -> Double {
+        func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * max(0, min(1, t)) }
+        if rx >= -8 { return lerp(0.7, 0.2, (rx + 8) / 8) }
+        if rx >= -14 { return lerp(1.0, 0.7, (rx + 14) / 6) }
+        if rx >= -25 { return lerp(1.0, 0.7, (-14 - rx) / 11) }
+        if rx >= -28 { return lerp(0.7, 0.25, (-25 - rx) / 3) }
+        return lerp(0.25, 0, (-28 - rx) / 4)
     }
+
+    /// Red (0) -> orange -> yellow -> green (1), changes smoothly with every dBm step.
+    static func color(forScore s: Double) -> Color {
+        Color(hue: 0.36 * max(0, min(1, s)), saturation: 0.85, brightness: 0.98)
+    }
+
+    var score: Double { rx.map { Self.score(forRx: $0) } ?? 0 }
+    var gaugeColor: Color { rx == nil ? .gray : Self.color(forScore: score) }
 }
 
 struct LineView: View {
@@ -48,7 +59,7 @@ struct LineView: View {
     @ViewBuilder var hero: some View {
         VStack(spacing: 14) {
             if let info = info {
-                RingGauge(progress: info.score, color: info.health.color,
+                RingGauge(progress: info.score, color: info.gaugeColor,
                           top: "\(Int(info.score * 100))%", bottom: "جودة الإشارة")
                 Text(info.health.title).font(.title2.bold())
                 Text(info.health.advice)
@@ -69,7 +80,7 @@ struct LineView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(24)
-        .glassCard(cornerRadius: 32, tint: info?.health.color)
+        .glassCard(cornerRadius: 32, tint: info?.gaugeColor)
     }
 
     @ViewBuilder func details(_ i: OpticInfo) -> some View {
@@ -78,7 +89,7 @@ struct LineView: View {
         SectionTitle(text: "قراءة الإشارة", icon: "waveform.path.ecg")
         HStack(spacing: 12) {
             MetricTile(icon: "arrow.down.circle.fill", title: "استلام Rx",
-                       value: fmt(i.rx), unit: "dBm", color: i.health.color)
+                       value: fmt(i.rx), unit: "dBm", color: i.gaugeColor)
             MetricTile(icon: "arrow.up.circle.fill", title: "ارسال Tx",
                        value: fmt(i.tx), unit: "dBm")
         }
@@ -209,8 +220,8 @@ struct LineView: View {
         loading = true
         errorText = nil
         do {
-            let client = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
-            let result = try await client.fetchOptic()
+            let reader = ONUReader(ip: settings.ip, user: settings.user, pass: settings.password, vendor: settings.vendor)
+            let result = try await reader.readOptic()
             info = result
             history.add(rx: result.rx, tx: result.tx)
             let d = Diagnosis.make(result, down: tester.down, latency: tester.latency)

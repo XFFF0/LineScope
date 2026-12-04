@@ -26,6 +26,7 @@ final class Settings: ObservableObject {
     @Published var ip: String { didSet { UserDefaults.standard.set(ip, forKey: "ip") } }
     @Published var user: String { didSet { UserDefaults.standard.set(user, forKey: "user") } }
     @Published var password: String { didSet { Keychain.set(password, for: "routerPassword") } }
+    @Published var vendor: Vendor { didSet { UserDefaults.standard.set(vendor.rawValue, forKey: "vendor") } }
     @Published var deviceName: String { didSet { UserDefaults.standard.set(deviceName, forKey: "deviceName") } }
 
     init() {
@@ -33,5 +34,6 @@ final class Settings: ObservableObject {
         user = UserDefaults.standard.string(forKey: "user") ?? ""
         password = Keychain.get("routerPassword") ?? ""
         deviceName = UserDefaults.standard.string(forKey: "deviceName") ?? ""
+        vendor = Vendor(rawValue: UserDefaults.standard.string(forKey: "vendor") ?? "") ?? .auto
     }
 }

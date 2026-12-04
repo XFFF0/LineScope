@@ -1,53 +1,114 @@
 import SwiftUI
 
+final class ByteMeter: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _bytes: Int64 = 0
+    private var _active = 0
+
+    var bytes: Int64 { lock.lock(); defer { lock.unlock() }; return _bytes }
+    var active: Int { lock.lock(); defer { lock.unlock() }; return _active }
+    func started() { lock.lock(); _active += 1; lock.unlock() }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.lock(); _bytes += Int64(data.count); lock.unlock()
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        lock.lock(); _bytes += bytesSent; lock.unlock()
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        lock.lock(); _active = max(0, _active - 1); lock.unlock()
+    }
+}
+
 enum SpeedEngine {
-    static let session: URLSession = {
+    static func makeSession(_ meter: ByteMeter?) -> URLSession {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
-        cfg.timeoutIntervalForRequest = 30
+        cfg.urlCache = nil
+        cfg.httpMaximumConnectionsPerHost = 8
+        cfg.timeoutIntervalForRequest = 20
+        if let m = meter { return URLSession(configuration: cfg, delegate: m, delegateQueue: nil) }
         return URLSession(configuration: cfg)
-    }()
+    }
 
-    static func latency() async throws -> Double {
-        var samples: [Double] = []
+    /// Median round-trip on a kept-alive connection (TLS handshake excluded) + jitter.
+    static func latency() async throws -> (ms: Double, jitter: Double) {
+        let session = makeSession(nil)
+        defer { session.finishTasksAndInvalidate() }
         let url = URL(string: "https://speed.cloudflare.com/__down?bytes=0")!
-        for i in 0..<6 {
+        var samples: [Double] = []
+        for i in 0..<12 {
             let t = Date()
             _ = try await session.data(from: url)
-            if i > 0 { samples.append(Date().timeIntervalSince(t) * 1000) }
+            if i >= 2 { samples.append(Date().timeIntervalSince(t) * 1000) }
         }
-        return samples.reduce(0, +) / Double(samples.count)
+        let sorted = samples.sorted()
+        let median = sorted[sorted.count / 2]
+        var jit = 0.0
+        for i in 1..<samples.count { jit += abs(samples[i] - samples[i - 1]) }
+        return (median, jit / Double(samples.count - 1))
     }
 
-    static func download() async throws -> Double {
-        let url = URL(string: "https://speed.cloudflare.com/__down?bytes=10000000")!
+    /// Time-based measurement: parallel streams, TCP warm-up discarded, live updates.
+    private static func measure(meter: ByteMeter, session: URLSession, duration: Double, warmup: Double,
+                                topUp: () -> Void, live: (Double) -> Void) async -> Double {
         let start = Date()
-        let total = try await withThrowingTaskGroup(of: Int.self) { group -> Int in
-            for _ in 0..<4 {
-                group.addTask {
-                    let (d, _) = try await session.data(from: url)
-                    return d.count
-                }
+        var lastT = start
+        var lastB: Int64 = 0
+        var warmT = start
+        var warmB: Int64 = 0
+        var warmed = false
+        while Date().timeIntervalSince(start) < duration {
+            topUp()
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            let now = Date()
+            let b = meter.bytes
+            let dt = now.timeIntervalSince(lastT)
+            if dt > 0 { live(Double(b - lastB) * 8 / dt / 1_000_000) }
+            lastT = now
+            lastB = b
+            if !warmed && now.timeIntervalSince(start) >= warmup {
+                warmed = true
+                warmT = now
+                warmB = b
             }
-            var sum = 0
-            for try await n in group { sum += n }
-            return sum
         }
-        return Double(total) * 8 / Date().timeIntervalSince(start) / 1_000_000
+        session.invalidateAndCancel()
+        let secs = lastT.timeIntervalSince(warmT)
+        guard warmed, secs > 0.5 else {
+            return Double(lastB) * 8 / max(lastT.timeIntervalSince(start), 0.1) / 1_000_000
+        }
+        return Double(lastB - warmB) * 8 / secs / 1_000_000
     }
 
-    static func upload() async throws -> Double {
-        var req = URLRequest(url: URL(string: "https://speed.cloudflare.com/__up")!)
-        req.httpMethod = "POST"
-        let payload = Data(count: 6_000_000)
-        let start = Date()
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            for _ in 0..<3 {
-                group.addTask { _ = try await session.upload(for: req, from: payload) }
-            }
-            try await group.waitForAll()
+    static func download(live: (Double) -> Void) async -> Double {
+        let meter = ByteMeter()
+        let session = makeSession(meter)
+        let url = URL(string: "https://speed.cloudflare.com/__down?bytes=250000000")!
+        func launch() {
+            meter.started()
+            session.dataTask(with: url).resume()
         }
-        return Double(payload.count * 3) * 8 / Date().timeIntervalSince(start) / 1_000_000
+        return await measure(meter: meter, session: session, duration: 9, warmup: 2,
+                             topUp: { while meter.active < 6 { launch() } }, live: live)
+    }
+
+    static func upload(live: (Double) -> Void) async -> Double {
+        let meter = ByteMeter()
+        let session = makeSession(meter)
+        let payload = Data(count: 40_000_000)
+        let url = URL(string: "https://speed.cloudflare.com/__up")!
+        func launch() {
+            var req = URLRequest(url: url)
+            req.httpMethod = "POST"
+            meter.started()
+            session.uploadTask(with: req, from: payload).resume()
+        }
+        return await measure(meter: meter, session: session, duration: 9, warmup: 2,
+                             topUp: { while meter.active < 4 { launch() } }, live: live)
     }
 }
 
@@ -55,7 +116,9 @@ enum SpeedEngine {
 final class SpeedTester: ObservableObject {
     @Published var running = false
     @Published var phase = ""
+    @Published var live: Double = 0
     @Published var latency: Double?
+    @Published var jitter: Double?
     @Published var down: Double?
     @Published var up: Double?
     @Published var errorText: String?
@@ -63,16 +126,29 @@ final class SpeedTester: ObservableObject {
     func run() async {
         running = true
         errorText = nil
-        latency = nil; down = nil; up = nil
+        latency = nil; jitter = nil; down = nil; up = nil
+        live = 0
         do {
             phase = "التأخير"
-            latency = try await SpeedEngine.latency()
+            let l = try await SpeedEngine.latency()
+            latency = l.ms
+            jitter = l.jitter
+
             phase = "التحميل"
-            down = try await SpeedEngine.download()
+            live = 0
+            let d = await SpeedEngine.download { [weak self] v in
+                Task { @MainActor in self?.live = v }
+            }
+            if d <= 0.01 { throw URLError(.notConnectedToInternet) }
+            down = d
+
             phase = "الرفع"
-            up = try await SpeedEngine.upload()
+            live = 0
+            up = await SpeedEngine.upload { [weak self] v in
+                Task { @MainActor in self?.live = v }
+            }
         } catch {
-            errorText = error.localizedDescription
+            errorText = "تعذر إجراء الفحص: \(error.localizedDescription)"
         }
         phase = ""
         running = false
@@ -81,6 +157,11 @@ final class SpeedTester: ObservableObject {
 
 struct SpeedView: View {
     @EnvironmentObject var tester: SpeedTester
+
+    var shown: String {
+        if tester.running { return String(format: "%.1f", tester.live) }
+        return tester.down.map { String(format: "%.1f", $0) } ?? "-"
+    }
 
     var body: some View {
         NavigationStack {
@@ -91,15 +172,13 @@ struct SpeedView: View {
                         ScreenHeader(title: "السرعة", subtitle: "فحص سرعة الانترنت", icon: "speedometer")
 
                         VStack(spacing: 6) {
-                            Image(systemName: "arrow.down.circle.fill")
+                            Image(systemName: tester.phase == "الرفع" ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
                                 .font(.title).foregroundStyle(Theme.accent)
-                            Text(tester.down.map { String(format: "%.1f", $0) } ?? "-")
+                            Text(shown)
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
-                            Text("Mbps تحميل").foregroundColor(.secondary)
-                            if tester.running {
-                                HStack { ProgressView(); Text("جاري فحص \(tester.phase)...") }
-                                    .font(.footnote).padding(.top, 6)
-                            }
+                                .contentTransition(.numericText())
+                            Text(tester.running ? "Mbps • \(tester.phase)" : "Mbps تحميل")
+                                .foregroundColor(.secondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(24)
@@ -111,6 +190,9 @@ struct SpeedView: View {
                             MetricTile(icon: "timer", title: "تأخير",
                                        value: tester.latency.map { String(format: "%.0f", $0) } ?? "-", unit: "ms",
                                        color: .orange)
+                            MetricTile(icon: "waveform", title: "تذبذب",
+                                       value: tester.jitter.map { String(format: "%.0f", $0) } ?? "-", unit: "ms",
+                                       color: .purple)
                         }
 
                         if let d = tester.down, let l = tester.latency {
@@ -138,6 +220,12 @@ struct SpeedView: View {
                         }
                         .buttonStyle(GlowButtonStyle())
                         .disabled(tester.running)
+
+                        Text("السرعة تُقاس بين جهازك والانترنت، فاستخدم واي فاي 5GHz أو كيبل وقرّب من الراوتر لنتيجة أدق. الفحص ياخذ حوالي 20 ثانية.")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 8)
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
