@@ -144,6 +144,27 @@ final class RouterClient {
         return Double(s[r])
     }
 
+    static func unescape(_ s: String) -> String {
+        let c = Array(s)
+        var out = ""
+        var i = 0
+        while i < c.count {
+            if c[i] == "\\", i + 3 < c.count, c[i + 1] == "x",
+               let v = UInt32(String(c[i + 2...i + 3]), radix: 16), let u = Unicode.Scalar(v) {
+                out.unicodeScalars.append(u)
+                i += 4
+            } else if c[i] == "\\", i + 5 < c.count, c[i + 1] == "u",
+                      let v = UInt32(String(c[i + 2...i + 5]), radix: 16), let u = Unicode.Scalar(v) {
+                out.unicodeScalars.append(u)
+                i += 6
+            } else {
+                out.append(c[i])
+                i += 1
+            }
+        }
+        return out
+    }
+
     static func parseOptic(_ html: String) -> OpticInfo {
         var names: [String] = []
         if let r = html.range(of: #"function\s+stOpticInfo\s*\(([^)]*)\)"#, options: .regularExpression) {
@@ -160,7 +181,7 @@ final class RouterClient {
             let ns = call as NSString
             if let re = try? NSRegularExpression(pattern: "\"([^\"]*)\"") {
                 for m in re.matches(in: call, range: NSRange(location: 0, length: ns.length)) {
-                    values.append(ns.substring(with: m.range(at: 1)))
+                    values.append(unescape(ns.substring(with: m.range(at: 1))).trimmingCharacters(in: .whitespaces))
                 }
             }
         }
