@@ -235,6 +235,7 @@ struct NetworkInfo {
     var devices: [JSObject] = []
     var ports: [JSObject] = []
     var wifi: [JSObject] = []
+    var blocked: [JSObject] = []
     var log: [String] = []
 }
 
@@ -254,8 +255,9 @@ extension RouterClient {
         "/html/amp/wlanbasic/WlanBasic.asp",
         "/html/amp/wlanbasic/simplewificfg.asp"
     ]
+    static let macFilterPaths = ["/html/bbsp/macfilter/macfilter.asp"]
     static var knownPaths: [String] {
-        devicePaths + portPaths + wifiPaths + [
+        devicePaths + portPaths + wifiPaths + macFilterPaths + [
             "/html/amp/opticinfo/opticinfo.asp",
             "/html/ssmp/deviceinfo/deviceinfo.asp"
         ]
@@ -338,6 +340,8 @@ extension RouterClient {
         info.wifi = await scan(Self.wifiPaths, { k in
             k.contains(where: { $0.contains("ssid") || $0.contains("channel") })
         }, log: &info.log)
+        info.blocked = await scan(Self.macFilterPaths, { k in k.contains(where: { $0.contains("mac") }) }, log: &info.log)
+            .filter { !Self.macValue($0).isEmpty }
         return info
     }
 
@@ -381,5 +385,52 @@ extension RouterClient {
             }
         }
         return nil
+    }
+}
+
+
+// MARK: - Block / unblock devices (router MAC filter list)
+
+extension RouterClient {
+    static func isMAC(_ s: String) -> Bool {
+        s.range(of: #"^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$"#, options: .regularExpression) != nil
+    }
+
+    static func macValue(_ o: JSObject) -> String {
+        for (_, v) in o where isMAC(v) { return v }
+        return ""
+    }
+
+    /// Huawei requires a fresh token for every write.
+    private func postForm(_ path: String, body: String) async throws -> String {
+        let (tokenRaw, _) = try await request("/asp/GetRandCount.asp")
+        let token = tokenRaw.replacingOccurrences(of: "\u{FEFF}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let b = (body.isEmpty ? "" : body + "&") + "x.X_HW_Token=" + enc(token)
+        return try await request(path, body: b).0
+    }
+
+    private func macFilterHas(_ mac: String) async throws -> Bool {
+        let html = try await request(Self.macFilterPaths[0]).0
+        return Self.unescape(html).lowercased().contains(mac.lowercased())
+    }
+
+    /// Adds the MAC to the router's MAC filter list. Never changes the filter mode.
+    func blockMAC(_ mac: String) async throws -> Bool {
+        try await ensureLogin()
+        if try await macFilterHas(mac) { return true }
+        _ = try await postForm("/add.cgi?x=InternetGatewayDevice.X_HW_Security.MacFilter&RequestFile=html/bbsp/macfilter/macfilter.asp",
+                               body: "x.SourceMACAddress=\(enc(mac))")
+        return try await macFilterHas(mac)
+    }
+
+    func unblockMAC(_ mac: String) async throws -> Bool {
+        try await ensureLogin()
+        let html = try await request(Self.macFilterPaths[0]).0
+        let objs = Self.pick(Self.parseObjects(html)) { k in k.contains(where: { $0.contains("mac") }) }
+        guard let entry = objs.first(where: { Self.macValue($0).lowercased() == mac.lowercased() }),
+              let domain = entry["domain"], !domain.isEmpty else { return false }
+        _ = try await postForm("/del.cgi?x=\(domain)&RequestFile=html/bbsp/macfilter/macfilter.asp", body: "")
+        return !(try await macFilterHas(mac))
     }
 }

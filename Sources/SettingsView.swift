@@ -72,7 +72,7 @@ struct SettingsView: View {
                             .glassCard(cornerRadius: 24)
                         }
 
-                        Text("البيانات تبقى بالجهاز فقط. التطبيق يقرأ من الراوتر ولا يغيّر أي اعداد.")
+                        Text("البيانات تبقى بالجهاز فقط. التطبيق يقرأ من الراوتر ولا يغيّر شي إلا إذا ضغطت حظر أو إلغاء حظر جهاز.")
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
