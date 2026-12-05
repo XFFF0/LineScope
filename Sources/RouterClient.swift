@@ -236,6 +236,8 @@ struct NetworkInfo {
     var ports: [JSObject] = []
     var wifi: [JSObject] = []
     var blocked: [JSObject] = []
+    var clients: [JSObject] = []
+    var neighbours: [JSObject] = []
     var log: [String] = []
 }
 
@@ -337,9 +339,19 @@ extension RouterClient {
         info.ports = await scan(Self.portPaths, { k in
             !k.contains("macaddr") && k.contains(where: { $0.contains("speed") || $0.contains("bitrate") || $0.contains("duplex") })
         }, log: &info.log)
-        info.wifi = await scan(Self.wifiPaths, { k in
-            k.contains(where: { $0.contains("ssid") || $0.contains("channel") })
-        }, log: &info.log)
+        if let r = try? await request("/html/amp/wlaninfo/wlaninfo.asp") {
+            let o = Self.parseObjects(r.0)
+            info.clients = o["stAssociatedDevice"] ?? []
+            info.neighbours = o["stNeighbourAP"] ?? []
+            info.log.append("wlaninfo: \(info.clients.count) عميل، \(info.neighbours.count) شبكة مجاورة")
+        }
+        if let r = try? await request("/html/amp/wlanbasic/WlanBasic.asp") {
+            let o = Self.parseObjects(r.0)
+            let nets = (o["stWlanWifi"] ?? []).filter { !($0["ssid"] ?? "").isEmpty }
+            let enabled = nets.filter { $0["enable"] == "1" }
+            info.wifi = enabled.isEmpty ? nets : enabled
+            info.log.append("WlanBasic: \(info.wifi.count) شبكة")
+        }
         info.blocked = await scan(Self.macFilterPaths, { k in k.contains(where: { $0.contains("mac") }) }, log: &info.log)
             .filter { !Self.macValue($0).isEmpty }
         return info
@@ -420,7 +432,7 @@ extension RouterClient {
         try await ensureLogin()
         if try await macFilterHas(mac) { return true }
         _ = try await postForm("/add.cgi?x=InternetGatewayDevice.X_HW_Security.MacFilter&RequestFile=html/bbsp/macfilter/macfilter.asp",
-                               body: "x.SourceMACAddress=\(enc(mac))")
+                               body: "x.MACAddress=\(enc(mac))")
         return try await macFilterHas(mac)
     }
 
@@ -432,5 +444,23 @@ extension RouterClient {
               let domain = entry["domain"], !domain.isEmpty else { return false }
         _ = try await postForm("/del.cgi?x=\(domain)&RequestFile=html/bbsp/macfilter/macfilter.asp", body: "")
         return !(try await macFilterHas(mac))
+    }
+}
+
+
+extension RouterClient {
+    /// Prints only the interesting lines of the MAC filter page (form names, modes) for debugging.
+    func macFilterSummary() async throws -> String {
+        let html = Self.unescape(try await fetchRaw(Self.macFilterPaths[0]))
+        let keys = ["add.cgi", "set.cgi", "del.cgi", "x.", "enable", "policy", "right", "blacklist", "whitelist", "mode"]
+        var out: [String] = []
+        for line in html.components(separatedBy: .newlines) {
+            let l = line.trimmingCharacters(in: .whitespaces)
+            if l.isEmpty || l.count > 400 { continue }
+            let low = l.lowercased()
+            if keys.contains(where: { low.contains($0) }) { out.append(String(l.prefix(160))) }
+            if out.count >= 90 { break }
+        }
+        return out.joined(separator: "\n")
     }
 }

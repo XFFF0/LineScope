@@ -147,6 +147,20 @@ struct DebugView: View {
                 }
                 .buttonStyle(GlowButtonStyle())
                 .disabled(loading)
+                Button("ملخّص صفحة MAC Filter") {
+                    Task {
+                        loading = true
+                        do {
+                            let c = RouterClient(ip: settings.ip, user: settings.user, pass: settings.password)
+                            output = try await c.macFilterSummary()
+                        } catch {
+                            output = "خطأ: \(error.localizedDescription)"
+                        }
+                        loading = false
+                    }
+                }
+                .buttonStyle(GlowButtonStyle())
+                .disabled(loading)
                 ScrollView {
                     Text(output)
                         .font(.system(size: 11, design: .monospaced))

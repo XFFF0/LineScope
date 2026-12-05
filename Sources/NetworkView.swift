@@ -107,7 +107,7 @@ struct NetworkView: View {
             emptyCard("ما لكيت قائمة الأجهزة بهذي الصفحات.")
         } else {
             ForEach(Array(n.devices.enumerated()), id: \.offset) { item in
-                deviceCard(item.element, blocked: n.blocked)
+                deviceCard(item.element, blocked: n.blocked, clients: n.clients)
             }
         }
 
@@ -123,7 +123,7 @@ struct NetworkView: View {
             emptyCard("ما لكيت معلومات المنافذ بهذي الصفحات.")
         } else {
             ForEach(Array(n.ports.enumerated()), id: \.offset) { item in
-                ObjectCard(title: "منفذ \(item.offset + 1)", obj: item.element)
+                portCard(item.offset + 1, item.element)
             }
         }
 
@@ -132,11 +132,16 @@ struct NetworkView: View {
             emptyCard("ما لكيت معلومات الواي فاي بهذي الصفحات.")
         } else {
             ForEach(Array(n.wifi.enumerated()), id: \.offset) { item in
-                ObjectCard(title: item.element["ssid"] ?? "شبكة \(item.offset + 1)", obj: item.element)
-                if let advice = channelAdvice(item.element) {
-                    Text(advice).font(.footnote).foregroundColor(.orange)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
-                }
+                wifiCard(item.element)
+            }
+            if let advice = channelAdvice(n) {
+                Text(advice).font(.footnote).foregroundColor(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+            }
+            if !n.neighbours.isEmpty {
+                Text("شبكات واي فاي مجاورة: \(n.neighbours.count)")
+                    .font(.footnote).foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
             }
         }
 
@@ -174,7 +179,57 @@ struct NetworkView: View {
         list.contains { RouterClient.macValue($0).lowercased() == mac.lowercased() }
     }
 
-    func deviceCard(_ d: JSObject, blocked: [JSObject]) -> some View {
+    func clientInfo(_ mac: String, _ clients: [JSObject]) -> String? {
+        guard let c = clients.first(where: { ($0["associateddevicemacaddress"] ?? "").lowercased() == mac.lowercased() }) else { return nil }
+        var parts: [String] = []
+        if let r = c["x_hw_rssi"], !r.isEmpty { parts.append("إشارة \(r) dBm") }
+        if let t = c["x_hw_txrate"], !t.isEmpty { parts.append("\(t) Mbps") }
+        return parts.isEmpty ? nil : parts.joined(separator: " • ")
+    }
+
+    func portCard(_ n: Int, _ o: JSObject) -> some View {
+        let status = (o["status"] ?? "").lowercased()
+        let up = status.contains("up") && !status.contains("down")
+        let speed = Int(o["speed"] ?? "") ?? 0
+        return VStack(spacing: 2) {
+            HStack {
+                Image(systemName: "cable.connector").foregroundStyle(up ? Color.green : Color.gray)
+                Text("منفذ LAN\(n)").font(.headline)
+                Spacer()
+                Text(up ? "متصل" : "غير متصل").font(.subheadline.weight(.semibold))
+                    .foregroundColor(up ? .green : .secondary)
+            }
+            if up && speed > 0 {
+                InfoRow(icon: "speedometer", title: "السرعة", value: "\(speed) Mbps")
+            }
+            if let m = o["mode"], !m.isEmpty {
+                InfoRow(icon: "slider.horizontal.3", title: "الوضع", value: m)
+            }
+        }
+        .padding(16)
+        .glassCard(cornerRadius: 20)
+    }
+
+    func wifiCard(_ o: JSObject) -> some View {
+        let auto = o["autochannelenable"] == "1"
+        return VStack(spacing: 2) {
+            HStack {
+                Image(systemName: "wifi").foregroundStyle(Theme.accent)
+                Text(o["ssid"] ?? "-").font(.headline)
+                Spacer()
+                Text(o["enable"] == "1" ? "شغّال" : "مطفي").font(.caption)
+                    .foregroundColor(o["enable"] == "1" ? .green : .secondary)
+            }
+            InfoRow(icon: "dot.radiowaves.left.and.right", title: "القناة",
+                    value: auto ? "تلقائي (\(v(o, "channel")))" : v(o, "channel"))
+            if let m = o["mode"], !m.isEmpty { InfoRow(icon: "wifi.router", title: "الوضع", value: m) }
+            if let p = o["power"], !p.isEmpty { InfoRow(icon: "bolt.fill", title: "القدرة", value: "\(p)%") }
+        }
+        .padding(16)
+        .glassCard(cornerRadius: 20)
+    }
+
+    func deviceCard(_ d: JSObject, blocked: [JSObject], clients: [JSObject]) -> some View {
         let isWifi = (d["porttype"] ?? "").lowercased().contains("wifi")
             || (d["port"] ?? "").lowercased().contains("ssid")
         let mac = d["macaddr"] ?? ""
@@ -189,6 +244,9 @@ struct NetworkView: View {
                     .font(.caption).foregroundColor(.secondary)
                     .environment(\.layoutDirection, .leftToRight)
                 Text(v(d, "port")).font(.caption2).foregroundColor(.secondary)
+                if let sig = clientInfo(mac, clients) {
+                    Text(sig).font(.caption2).foregroundStyle(Theme.accent)
+                }
             }
             Spacer(minLength: 0)
             if isMine {
@@ -224,9 +282,23 @@ struct NetworkView: View {
         .glassCard(cornerRadius: 20, tint: .red)
     }
 
-    func channelAdvice(_ w: JSObject) -> String? {
-        guard let c = w["channel"], let n = Int(c), (1...13).contains(n), ![1, 6, 11].contains(n) else { return nil }
-        return "القناة \(n) على 2.4GHz تتداخل مع قنوات ثانية. الأفضل 1 أو 6 أو 11."
+    /// Counts neighbouring networks that overlap each 2.4GHz channel and suggests 1, 6 or 11.
+    func channelAdvice(_ n: NetworkInfo) -> String? {
+        guard let w = n.wifi.first, let own = Int(w["channel"] ?? ""), (1...13).contains(own) else { return nil }
+        func load(_ c: Int) -> Int {
+            n.neighbours.filter { a in
+                guard let ch = Int(a["channel"] ?? "") else { return false }
+                return abs(ch - c) < 5
+            }.count
+        }
+        let best = [1, 6, 11].min(by: { load($0) < load($1) }) ?? own
+        if w["autochannelenable"] == "1" {
+            return "القناة تلقائية حالياً. أقل ازدحاماً: \(best) (\(load(best)) شبكة متداخلة)."
+        }
+        if best != own && load(own) > load(best) {
+            return "القناة \(own) فيها \(load(own)) شبكة متداخلة. الأفضل القناة \(best) (\(load(best)))."
+        }
+        return nil
     }
 
     // MARK: actions
