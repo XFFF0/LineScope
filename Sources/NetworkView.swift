@@ -70,7 +70,7 @@ struct NetworkView: View {
                         }
                         if let net = net { content(net) }
                         if let e = errorText {
-                            Text(e).foregroundColor(.red).multilineTextAlignment(.center)
+                            Text(LocalizedStringKey(e)).foregroundColor(.red).multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity).padding(16)
                                 .glassCard(cornerRadius: 20, tint: .red)
                         }

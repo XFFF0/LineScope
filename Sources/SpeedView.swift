@@ -282,7 +282,7 @@ struct SpeedView: View {
                         }
 
                         if let e = tester.errorText {
-                            Text(e).foregroundColor(.red).multilineTextAlignment(.center)
+                            Text(LocalizedStringKey(e)).foregroundColor(.red).multilineTextAlignment(.center)
                         }
 
                         Button {

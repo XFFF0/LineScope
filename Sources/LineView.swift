@@ -152,7 +152,7 @@ struct LineView: View {
 
     @ViewBuilder var errorCard: some View {
         if let e = errorText {
-            Text(e)
+            Text(LocalizedStringKey(e))
                 .foregroundColor(.red)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)

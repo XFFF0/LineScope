@@ -65,6 +65,9 @@
 "الإشارة ضعيفة. المشكلة بالفايبر (كيبل أو كونكتر أو قطع). ارسل طلب صيانة." = "The signal is weak — a fiber issue (cable, connector, or break). Request maintenance.";
 "الإشارة أقوى من اللازم وممكن تسبب مشاكل. الفني يحتاج يركّب attenuator." = "The signal is stronger than needed and can cause issues. A technician needs to install an attenuator.";
 "افتح صفحة التشخيص من الإعدادات وارسل لي الناتج حتى أضبط القراءة." = "Open Settings → Diagnostics page and send me the output so I can fix the reading.";
+"افتح صفحة التشخيص وارسل لي الناتج حتى أضبط القراءة." = "Open the Diagnostics page and send me the output so I can fix the reading.";
+"هذا الموديل غير مدعوم بعد. افتح صفحة التشخيص وارسل لي الناتج." = "This model isn't supported yet. Open the Diagnostics page and send me the output.";
+"ادخل اسم المستخدم وكلمة السر من الإعدادات" = "Enter the username and password from Settings";
 "انقطاع إشارة الفايبر" = "Fiber signal loss";
 "الراوتر مسجّل فقدان إشارة (LOS). المشكلة بالكيبل أو الكونكتر أو من جهة الشركة. ارسل طلب صيانة." = "The router reports signal loss (LOS). This is a cable, connector, or provider-side issue. Request maintenance.";
 "المشكلة بالفايبر" = "It's a fiber issue";
@@ -94,6 +97,7 @@
 
 /* Speed */
 "Mbps تحميل" = "Mbps download";
+"Mbps تحميل • " = "Mbps download • ";
 "ابدأ الفحص" = "Start test";
 "ألعاب" = "Gaming";
 "فيديو 4K" = "4K video";
