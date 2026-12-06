@@ -40,6 +40,7 @@
 "للتقرير الأكمل سوّي فحص السرعة أولاً ثم افحص الخط." = "For a fuller report, run the speed test first, then check the line.";
 "فقدان الإشارة LOS" = "Signal loss (LOS)";
 "نعم" = "Yes";
+"لا" = "No";
 "طبيعي" = "Normal";
 "مدة اتصال الخط" = "Line uptime";
 "حزم PON المرسلة" = "PON packets sent";
@@ -102,6 +103,7 @@
 "رفع" = "Upload";
 "تأخير" = "Latency";
 "تذبذب" = "Jitter";
+"تحميل" = "Download";
 "السرعة تُقاس بين جهازك والانترنت، فاستخدم واي فاي 5GHz أو كيبل وقرّب من الراوتر لنتيجة أدق. الفحص ياخذ حوالي 20 ثانية." = "Speed is measured between your device and the internet. Use 5GHz WiFi or a cable and stay close to the router for an accurate result. The test takes about 20 seconds.";
 
 /* Settings */
@@ -127,6 +129,7 @@
 "حظر الجهاز؟" = "Block this device?";
 "إلغاء" = "Cancel";
 "اقرأ الشبكة" = "Read network";
+"جاري القراءة..." = "Reading...";
 "تحديث" = "Refresh";
 "متصل" = "Connected";
 "غير متصل" = "Not connected";

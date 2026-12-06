@@ -126,7 +126,7 @@ struct InfoRow: View {
                 .frame(width: 24)
             Text(LocalizedStringKey(title)).foregroundColor(.secondary)
             Spacer()
-            Text(value).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
+            Text(LocalizedStringKey(value)).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.vertical, 6)
     }

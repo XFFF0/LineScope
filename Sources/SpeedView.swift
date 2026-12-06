@@ -186,12 +186,12 @@ final class SpeedTester: ObservableObject {
         latency = nil; jitter = nil; down = nil; up = nil; server = ""
         live = 0
         do {
-            phase = "التأخير"
+            phase = "تأخير"
             let l = try await SpeedEngine.latency()
             latency = l.ms
             jitter = l.jitter
 
-            phase = "التحميل"
+            phase = "تحميل"
             live = 0
             let d = await SpeedEngine.download { [weak self] v in
                 Task { @MainActor in self?.live = v }
@@ -203,7 +203,7 @@ final class SpeedTester: ObservableObject {
                 errorText = "تعذر قياس التحميل: " + d.notes.joined(separator: " • ")
             }
 
-            phase = "الرفع"
+            phase = "رفع"
             live = 0
             let u = await SpeedEngine.upload { [weak self] v in
                 Task { @MainActor in self?.live = v }
@@ -225,6 +225,16 @@ struct SpeedView: View {
         return tester.down.map { String(format: "%.1f", $0) } ?? "-"
     }
 
+    @ViewBuilder var statusLine: some View {
+        if tester.running {
+            Text("Mbps • ") + Text(LocalizedStringKey(tester.phase))
+        } else if tester.server.isEmpty {
+            Text("Mbps تحميل")
+        } else {
+            Text("Mbps تحميل • ") + Text(tester.server)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -234,12 +244,12 @@ struct SpeedView: View {
                         ScreenHeader(title: "السرعة", subtitle: "فحص سرعة الانترنت", icon: "speedometer")
 
                         VStack(spacing: 6) {
-                            Image(systemName: tester.phase == "الرفع" ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                            Image(systemName: tester.phase == "رفع" ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
                                 .font(.title).foregroundStyle(Theme.accent)
                             Text(shown)
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
                                 .contentTransition(.numericText())
-                            Text(tester.running ? "Mbps • \(tester.phase)" : (tester.server.isEmpty ? "Mbps تحميل" : "Mbps تحميل • \(tester.server)"))
+                            statusLine
                                 .foregroundColor(.secondary)
                         }
                         .frame(maxWidth: .infinity)

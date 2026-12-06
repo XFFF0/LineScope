@@ -79,7 +79,7 @@ struct NetworkView: View {
                         } label: {
                             HStack {
                                 if loading || busy { ProgressView().tint(.white) }
-                                Text(loading ? "جاري القراءة..." : (net == nil ? "اقرأ الشبكة" : "تحديث"))
+                                Text(LocalizedStringKey(loading ? "جاري القراءة..." : (net == nil ? "اقرأ الشبكة" : "تحديث")))
                             }
                         }
                         .buttonStyle(GlowButtonStyle())
