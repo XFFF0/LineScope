@@ -61,7 +61,7 @@ struct NetworkView: View {
                     VStack(spacing: 16) {
                         ScreenHeader(title: "الشبكة", subtitle: "الأجهزة والمنافذ والواي فاي", icon: "network")
                         if let n = notice {
-                            Text(n)
+                            Text(LocalizedStringKey(n))
                                 .font(.subheadline)
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)
@@ -102,7 +102,7 @@ struct NetworkView: View {
     // MARK: content
 
     @ViewBuilder func content(_ n: NetworkInfo) -> some View {
-        SectionTitle(text: "الأجهزة المتصلة (\(n.devices.count))", icon: "laptopcomputer.and.iphone")
+        SectionTitle(text: "الأجهزة المتصلة", icon: "laptopcomputer.and.iphone", count: n.devices.count)
         if n.devices.isEmpty {
             emptyCard("ما لكيت قائمة الأجهزة بهذي الصفحات.")
         } else {
@@ -112,7 +112,7 @@ struct NetworkView: View {
         }
 
         if !n.blocked.isEmpty {
-            SectionTitle(text: "الأجهزة المحظورة (\(n.blocked.count))", icon: "nosign")
+            SectionTitle(text: "الأجهزة المحظورة", icon: "nosign", count: n.blocked.count)
             ForEach(Array(n.blocked.enumerated()), id: \.offset) { item in
                 blockedCard(item.element)
             }
@@ -135,7 +135,7 @@ struct NetworkView: View {
                 wifiCard(item.element)
             }
             if let advice = channelAdvice(n) {
-                Text(advice).font(.footnote).foregroundColor(.orange)
+                Text(LocalizedStringKey(advice)).font(.footnote).foregroundColor(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
             }
             if !n.neighbours.isEmpty {
@@ -161,7 +161,7 @@ struct NetworkView: View {
     }
 
     func emptyCard(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundColor(.secondary)
+        Text(LocalizedStringKey(text)).font(.subheadline).foregroundColor(.secondary)
             .frame(maxWidth: .infinity).padding(16).glassCard(cornerRadius: 20)
     }
 

@@ -61,8 +61,8 @@ struct LineView: View {
             if let info = info {
                 RingGauge(progress: info.score, color: info.gaugeColor,
                           top: "\(Int(info.score * 100))%", bottom: "جودة الإشارة")
-                Text(info.health.title).font(.title2.bold())
-                Text(info.health.advice)
+                Text(LocalizedStringKey(info.health.title)).font(.title2.bold())
+                Text(LocalizedStringKey(info.health.advice))
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
@@ -104,8 +104,8 @@ struct LineView: View {
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: d.icon).font(.title2).foregroundStyle(d.color)
             VStack(alignment: .leading, spacing: 4) {
-                Text(d.title).font(.headline)
-                Text(d.detail).font(.subheadline).foregroundColor(.secondary)
+                Text(LocalizedStringKey(d.title)).font(.headline)
+                Text(LocalizedStringKey(d.detail)).font(.subheadline).foregroundColor(.secondary)
             }
             Spacer(minLength: 0)
         }

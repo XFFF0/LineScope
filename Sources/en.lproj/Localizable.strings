@@ -1,0 +1,142 @@
+/* Tab bar */
+"الخط" = "Line";
+"الشبكة" = "Network";
+"السجل" = "History";
+"السرعة" = "Speed";
+"الإعدادات" = "Settings";
+
+/* Screen headers */
+"فحص خط الفايبر" = "Check your fiber line";
+"فحص سرعة الانترنت" = "Check your internet speed";
+"الأجهزة والمنافذ والواي فاي" = "Devices, ports & WiFi";
+"تتبع الإشارة مع الوقت" = "Track the signal over time";
+
+/* Section titles */
+"قراءة الإشارة" = "Signal reading";
+"شنو المشكلة؟" = "What's the issue?";
+"حالة الخط" = "Line status";
+"معلومات المودم" = "Modem info";
+"آخر القراءات" = "Recent readings";
+"مناسب لـ" = "Good for";
+"الراوتر" = "Router";
+"أدوات" = "Tools";
+"عن التطبيق" = "About";
+"الأجهزة المتصلة" = "Connected devices";
+"الأجهزة المحظورة" = "Blocked devices";
+"منافذ LAN" = "LAN ports";
+"الواي فاي" = "WiFi";
+
+/* Line tab */
+"اضغط على افحص الخط" = "Tap \"Check Line\" to start";
+"تأكد انك متصل بواي فاي الراوتر" = "Make sure you're on the router's WiFi";
+"جاري قراءة الراوتر..." = "Reading the router...";
+"جودة الإشارة" = "Signal quality";
+"استلام Rx" = "Receive (Rx)";
+"ارسال Tx" = "Transmit (Tx)";
+"افحص الخط" = "Check Line";
+"جاري الفحص..." = "Checking...";
+"ارسال تقرير PDF" = "Share PDF report";
+"ارسال تقرير نصي" = "Share text report";
+"للتقرير الأكمل سوّي فحص السرعة أولاً ثم افحص الخط." = "For a fuller report, run the speed test first, then check the line.";
+"فقدان الإشارة LOS" = "Signal loss (LOS)";
+"نعم" = "Yes";
+"طبيعي" = "Normal";
+"مدة اتصال الخط" = "Line uptime";
+"حزم PON المرسلة" = "PON packets sent";
+"حزم PON المستلمة" = "PON packets received";
+"الطول الموجي" = "Wavelength";
+"أقصى مسافة" = "Max distance";
+"الحرارة" = "Temperature";
+"الفولتية" = "Voltage";
+"تيار الليزر (Bias)" = "Laser bias current";
+"الشركة" = "Vendor";
+"السيريال" = "Serial number";
+"تاريخ التصنيع" = "Manufacture date";
+
+/* Health / diagnosis */
+"الخط ممتاز" = "Excellent line";
+"الخط متوسط" = "Average line";
+"يحتاج صيانة" = "Needs maintenance";
+"الإشارة قوية زايد" = "Signal too strong";
+"ما كدرت أحدد الحالة" = "Couldn't determine the status";
+"إشارة الفايبر سليمة. إذا عندك بطء، المشكلة غالباً بالراوتر أو الجهاز مو بالخط." = "Your fiber signal is healthy. If things feel slow, the cause is likely the router or device, not the line.";
+"الإشارة مقبولة بس قريبة من الحد. افحص الكونكتر وانحناءات الكيبل." = "The signal is acceptable but close to the limit. Check the connector and any sharp cable bends.";
+"الإشارة ضعيفة. المشكلة بالفايبر (كيبل أو كونكتر أو قطع). ارسل طلب صيانة." = "The signal is weak — a fiber issue (cable, connector, or break). Request maintenance.";
+"الإشارة أقوى من اللازم وممكن تسبب مشاكل. الفني يحتاج يركّب attenuator." = "The signal is stronger than needed and can cause issues. A technician needs to install an attenuator.";
+"افتح صفحة التشخيص من الإعدادات وارسل لي الناتج حتى أضبط القراءة." = "Open Settings → Diagnostics page and send me the output so I can fix the reading.";
+"انقطاع إشارة الفايبر" = "Fiber signal loss";
+"الراوتر مسجّل فقدان إشارة (LOS). المشكلة بالكيبل أو الكونكتر أو من جهة الشركة. ارسل طلب صيانة." = "The router reports signal loss (LOS). This is a cable, connector, or provider-side issue. Request maintenance.";
+"المشكلة بالفايبر" = "It's a fiber issue";
+"إشارة الاستلام ضعيفة. غالباً كيبل منحني أو كونكتر وسخ أو تالف أو مشكلة بالشبكة الخارجية." = "The receive signal is weak. Usually a bent cable, a dirty or damaged connector, or an issue on the outside network.";
+"ممكن تسبب أخطاء. الفني يحتاج يركّب attenuator." = "This can cause errors. A technician needs to install an attenuator.";
+"الخط غير مستقر" = "Unstable line";
+"الخط رجع يتصل قبل أقل من ساعة. إذا يتكرر، المشكلة بالفايبر أو بالكهرباء. تابع السجل." = "The line reconnected less than an hour ago. If this keeps happening, the issue is the fiber or the power supply. Keep an eye on the history.";
+"الفايبر سليم بس السرعة واطية" = "Fiber is fine, but speed is low";
+"الإشارة جيدة، فالسبب غالباً الواي فاي أو الراوتر أو ازدحام الشبكة أو الباقة. جرّب فحص السرعة بكيبل LAN." = "The signal is good, so the cause is likely WiFi, the router, network congestion, or your plan. Try the speed test over a LAN cable.";
+"الفايبر سليم بس التأخير عالي" = "Fiber is fine, but latency is high";
+"ممكن ازدحام أو واي فاي ضعيف. جرّب تقرّب من الراوتر أو تفصل الأجهزة الثقيلة." = "Could be congestion or weak WiFi. Try moving closer to the router or disconnecting heavy-usage devices.";
+"كل شي سليم" = "Everything looks fine";
+"الفايبر والسرعة والتأخير طبيعيين." = "Fiber, speed, and latency are all normal.";
+"الخط شغال بس قريب من الحد" = "Line is working but close to the limit";
+"الفايبر سليم" = "Fiber is fine";
+"اذا عندك بطء، سوّي فحص السرعة من تبويب السرعة حتى أحدد المشكلة بدقة." = "If things feel slow, run the Speed tab's test so I can pinpoint the issue.";
+
+/* History */
+"ما اكو قراءات كافية" = "Not enough readings yet";
+"افحص الخط مرتين أو أكثر وراح يظهر الرسم البياني هنا." = "Check the line a couple of times and the chart will appear here.";
+"إشارة الاستلام Rx (dBm)" = "Receive signal Rx (dBm)";
+"الخط الأحمر المتقطع = حد -25 dBm (تحته الإشارة ضعيفة)" = "The dashed red line = -25 dBm threshold (weak below it)";
+"آخر قراءة" = "Last reading";
+"المتوسط" = "Average";
+"الأضعف" = "Weakest";
+"مسح السجل" = "Clear history";
+
+/* Speed */
+"Mbps تحميل" = "Mbps download";
+"ابدأ الفحص" = "Start test";
+"ألعاب" = "Gaming";
+"فيديو 4K" = "4K video";
+"مكالمات" = "Calls";
+"مناسب" = "Good";
+"ضعيف" = "Weak";
+"رفع" = "Upload";
+"تأخير" = "Latency";
+"تذبذب" = "Jitter";
+"السرعة تُقاس بين جهازك والانترنت، فاستخدم واي فاي 5GHz أو كيبل وقرّب من الراوتر لنتيجة أدق. الفحص ياخذ حوالي 20 ثانية." = "Speed is measured between your device and the internet. Use 5GHz WiFi or a cable and stay close to the router for an accurate result. The test takes about 20 seconds.";
+
+/* Settings */
+"نوع الجهاز" = "Device type";
+"عنوان الراوتر IP" = "Router IP address";
+"اسم المستخدم" = "Username";
+"كلمة السر" = "Password";
+"صفحة التشخيص" = "Diagnostics page";
+"البيانات تبقى بالجهاز فقط. التطبيق يقرأ من الراوتر ولا يغيّر شي إلا إذا ضغطت حظر أو إلغاء حظر جهاز." = "Your data stays on this device. The app only reads from the router and changes nothing unless you tap Block or Unblock on a device.";
+"تلقائي" = "Auto";
+"أخرى" = "Other";
+"تشخيص" = "Diagnostics";
+"فحص كل الصفحات المعروفة" = "Scan all known pages";
+"ملخّص صفحة MAC Filter" = "MAC Filter page summary";
+"المسار" = "Path";
+"جيب الصفحة" = "Fetch page";
+
+/* Network / devices */
+"جهاز غير معروف" = "Unknown device";
+"جهازك" = "Your device";
+"حظر" = "Block";
+"إلغاء الحظر" = "Unblock";
+"حظر الجهاز؟" = "Block this device?";
+"إلغاء" = "Cancel";
+"اقرأ الشبكة" = "Read network";
+"تحديث" = "Refresh";
+"متصل" = "Connected";
+"غير متصل" = "Not connected";
+"الوضع" = "Mode";
+"القناة" = "Channel";
+"القدرة" = "Power";
+"شغّال" = "On";
+"مطفي" = "Off";
+"إذا شي ناقص: افتح الإعدادات ← صفحة التشخيص ← فحص كل الصفحات المعروفة، وارسل لي الناتج." = "If something's missing: open Settings → Diagnostics page → Scan all known pages, and send me the result.";
+"ما لكيت قائمة الأجهزة بهذي الصفحات." = "Couldn't find a device list on these pages.";
+"ما لكيت معلومات المنافذ بهذي الصفحات." = "Couldn't find port info on these pages.";
+"ما لكيت معلومات الواي فاي بهذي الصفحات." = "Couldn't find WiFi info on these pages.";
+

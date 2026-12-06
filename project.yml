@@ -22,6 +22,9 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: LineScope
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, en]
+        NSHumanReadableCopyright: "© 2026 Ali Farhan (XFFF0). All rights reserved."
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocalNetworkUsageDescription: يحتاج التطبيق الوصول لشبكتك المحلية حتى يقرأ حالة الراوتر

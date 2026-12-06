@@ -12,7 +12,6 @@ struct LineScopeApp: App {
                 .environmentObject(settings)
                 .environmentObject(history)
                 .environmentObject(tester)
-                .environment(\.layoutDirection, .rightToLeft)
                 .preferredColorScheme(.dark)
         }
     }

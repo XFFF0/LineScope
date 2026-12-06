@@ -81,9 +81,9 @@ struct ScreenHeader: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 32, weight: .bold, design: .rounded))
+                Text(LocalizedStringKey(title)).font(.system(size: 32, weight: .bold, design: .rounded))
                 if !subtitle.isEmpty {
-                    Text(subtitle).font(.subheadline).foregroundColor(.secondary)
+                    Text(LocalizedStringKey(subtitle)).font(.subheadline).foregroundColor(.secondary)
                 }
             }
             Spacer()
@@ -100,12 +100,18 @@ struct ScreenHeader: View {
 struct SectionTitle: View {
     let text: String
     let icon: String
+    var count: Int? = nil
     var body: some View {
-        Label(text, systemImage: icon)
-            .font(.footnote.weight(.semibold))
-            .foregroundColor(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
+        HStack(spacing: 4) {
+            Label(LocalizedStringKey(text), systemImage: icon)
+            if let count = count {
+                Text("(\(count))")
+            }
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundColor(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
     }
 }
 
@@ -118,7 +124,7 @@ struct InfoRow: View {
             Image(systemName: icon)
                 .foregroundStyle(Theme.accent)
                 .frame(width: 24)
-            Text(title).foregroundColor(.secondary)
+            Text(LocalizedStringKey(title)).foregroundColor(.secondary)
             Spacer()
             Text(value).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
         }
@@ -140,7 +146,7 @@ struct MetricTile: View {
                 .font(.system(size: 28, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.6).lineLimit(1)
             Text(unit).font(.caption).foregroundColor(.secondary)
-            Text(title).font(.footnote.weight(.medium)).foregroundColor(.secondary)
+            Text(LocalizedStringKey(title)).font(.footnote.weight(.medium)).foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 18)
@@ -164,7 +170,7 @@ struct RingGauge: View {
                 .shadow(color: color.opacity(0.6), radius: 10)
             VStack(spacing: 2) {
                 Text(top).font(.system(size: 40, weight: .bold, design: .rounded)).foregroundColor(color)
-                Text(bottom).font(.caption).foregroundColor(.secondary)
+                Text(LocalizedStringKey(bottom)).font(.caption).foregroundColor(.secondary)
             }
         }
         .frame(width: 170, height: 170)

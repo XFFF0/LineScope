@@ -9,7 +9,7 @@ struct GlassField<Content: View>: View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.caption).foregroundColor(.secondary)
+                Text(LocalizedStringKey(title)).font(.caption).foregroundColor(.secondary)
                 content
             }
         }
@@ -32,7 +32,7 @@ struct SettingsView: View {
                         VStack(spacing: 2) {
                             GlassField(icon: "cpu", title: "نوع الجهاز") {
                                 Picker("", selection: $settings.vendor) {
-                                    ForEach(Vendor.allCases) { v in Text(v.title).tag(v) }
+                                    ForEach(Vendor.allCases) { v in Text(LocalizedStringKey(v.title)).tag(v) }
                                 }
                                 .pickerStyle(.segmented)
                             }
@@ -77,6 +77,14 @@ struct SettingsView: View {
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 12)
+
+                        SectionTitle(text: "عن التطبيق", icon: "info.circle")
+                        VStack(spacing: 2) {
+                            AboutRow()
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 4)
+                        .glassCard(cornerRadius: 24)
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
@@ -174,5 +182,24 @@ struct DebugView: View {
             .padding(16)
         }
         .navigationTitle("تشخيص")
+    }
+}
+
+struct AboutRow: View {
+    var body: some View {
+        Link(destination: URL(string: "https://github.com/XFFF0")!) {
+            HStack(spacing: 12) {
+                Image(systemName: "chevron.left.slash.chevron.right")
+                    .foregroundStyle(Theme.accent).frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ali Farhan").foregroundColor(.white).font(.subheadline.weight(.semibold))
+                    Text("github.com/XFFF0").font(.caption).foregroundColor(.secondary)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right.square").foregroundColor(.secondary)
+            }
+        }
+        .padding(.vertical, 6)
     }
 }
